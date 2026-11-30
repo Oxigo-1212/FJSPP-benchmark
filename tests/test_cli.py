@@ -34,6 +34,23 @@ def test_bench_writes_csv(tmp_path):
     rows = list(csv.DictReader(out.open()))
     assert [r["solver"] for r in rows] == ["cpsat", "sat[glucose4]"]
     assert all(r["status"] == "optimal" and r["makespan"] == "40" and r["valid"] == "True" for r in rows)
+    cp, sat = rows
+    assert (cp["dataset"], cp["UB_seq"], cp["UB0"], cp["threads"], cp["time_limit"]) == ("brandimarte", "153", "44", "1", "30.0")
+    assert sat["config"] == "glucose4,seqcounter,binary,incremental,org"
+    assert int(sat["sat_calls"]) >= 1
+
+
+def test_bench_resume_reruns_only_missing(tmp_path, capsys):
+    out = tmp_path / "r.csv"
+    main(["bench", MK01, "-s", "cpsat", "-t", "30", "-o", str(out)])
+    with out.open() as f:
+        text = f.read()
+    with out.open("a") as f:  # a failed run that --resume must redo
+        f.write(text.splitlines()[1].replace("cpsat", "sat[glucose4]").replace("optimal", "error") + "\n")
+    main(["bench", MK01, "-s", "cpsat", "sat", "--sat-backends", "glucose4", "-t", "30", "-o", str(out), "--resume"])
+    rows = list(csv.DictReader(out.open()))
+    assert [(r["solver"], r["status"]) for r in rows] == [("cpsat", "optimal"), ("sat[glucose4]", "optimal")]
+    assert "resume: 1 runs" in capsys.readouterr().out
 
 
 def test_info_lists_folder(capsys):

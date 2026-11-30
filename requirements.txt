@@ -1,17 +1,10 @@
-# All backends; versions from the working Linux / CPython 3.14.0 environment. Commercial licenses are separate.
-python-sat==1.9.dev15
-six==1.17.0
-absl-py==2.5.0
-cplex==22.2.0.1
-docplex==2.32.264
-gurobipy==13.0.3
-immutabledict==4.3.1
-numpy==2.5.3
+# Versions of the reported runs (Python 3.14, Windows 11). Only python-sat is needed for the SAT
+# encodings; ortools, docplex/cplex and gurobipy are needed for the CP and MIP baselines
+# (CPLEX and Gurobi need academic licenses for the larger instances).
+python-sat>=1.9.dev2
 ortools==9.15.6755
-pandas==3.0.6
-protobuf==6.33.6
-pycryptosat==5.11.21
-pytest==9.2.0
-python-dateutil==2.9.0.post0
-typing_extensions==4.16.0
-
+docplex==2.32.264
+cplex==22.2.0.1
+gurobipy==13.0.3
+psutil
+pytest

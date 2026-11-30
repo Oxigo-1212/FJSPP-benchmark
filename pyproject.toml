@@ -1,12 +1,11 @@
 [project]
-name = "fjss-benchmark"
+name = "fjssp-sat"
 version = "0.1.0"
-description = "Add your description here"
+description = "SAT encodings (ORG, ROE, COE) for the flexible job shop scheduling problem"
 readme = "README.md"
-requires-python = ">=3.14"
+requires-python = ">=3.11"
 dependencies = [
-    "pycryptosat>=5.11.21",
-    "python-sat>=1.9.dev23",
+    "python-sat>=1.9.dev15",
 ]
 
 [tool.pytest.ini_options]

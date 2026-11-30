@@ -18,21 +18,23 @@ PACKAGE = {"cpsat": "ortools", "gurobi-mip": "gurobipy", "cplex-mip": "docplex",
 SAT_CONFIGS = [
     dict(backend=b, search=s, incremental=inc, amo="seqcounter")
     for b in ("cadical195", "glucose4", "cryptominisat")
-    for s in ("linear", "binary")
+    for s in ("descent", "binary")
     for inc in (True, False)
-] + [dict(backend="cadical195", search="linear", incremental=True, amo=a) for a in ("binary", "commander", "product")]
+] + [dict(backend="cadical195", search="binary", incremental=True, amo=a) for a in ("binary", "commander", "product")]
 
 CASES = [pytest.param(n, {}, id=n) for n in ("cpsat", "gurobi-mip", "cplex-mip", "cplex-cp")] + [
     pytest.param("sat", c, id="sat-{backend}-{search}-{amo}-{}".format("inc" if c["incremental"] else "rep", **c))
     for c in SAT_CONFIGS
 ]
 
-LICENSE_ERRORS = ("size-limited license", "Promotional version", "Problem size limits")
+LICENSE_ERRORS = ("size-limited license", "Promotional version", "Problem size limits", "ibm.biz/error1016")
 
 
 def run(name, inst, **opts):
     if importlib.util.find_spec(PACKAGE[name]) is None:
         pytest.skip(f"{PACKAGE[name]} not installed")
+    if opts.get("backend") == "cryptominisat" and importlib.util.find_spec("pycryptosat") is None:
+        pytest.skip("pycryptosat not installed")
     if name == "cplex-cp":
         from solvers.cplex_cp import cpoptimizer_path
         if cpoptimizer_path() is None:
@@ -57,7 +59,7 @@ def test_finds_optimum(name, opts, known):
 
 def test_sat_time_limit_interrupts_a_call():
     """Mk02 does not finish in 2 s; an interruptible backend must stop near the limit."""
-    from helper import load_fjs
+    from problem import load_fjs
     from .conftest import DATA
 
     inst = load_fjs(DATA / "brandimarte" / "Mk02.fjs")
@@ -69,7 +71,7 @@ def test_sat_time_limit_interrupts_a_call():
 
 
 def test_solver_returns_none_when_interrupted():
-    from solver import new_solver
+    from solvers.backend import new_solver
 
     with new_solver("glucose4") as s:
         s.add_clauses([[1, 2], [-1, 2]])
@@ -78,8 +80,29 @@ def test_solver_returns_none_when_interrupted():
         assert 2 in s.model()
 
 
-def test_cadical_reports_not_interruptible():
-    from solver import new_solver
+def test_cadical_is_time_limited_by_conflict_slices():
+    """CaDiCaL has no interrupt in PySAT; it is solved in conflict-budget slices instead."""
+    import time
+
+    from pysat.examples.genhard import PHP
+    from solvers.backend import new_solver
 
     with new_solver("cadical195") as s:
-        assert not s.interruptible
+        assert s.interruptible
+        s.add_clauses(PHP(10).clauses)  # pigeonhole: far too hard to refute in 2 s
+        t0 = time.perf_counter()
+        assert s.solve(time_limit=2) is None
+        assert time.perf_counter() - t0 < 4
+    with new_solver("cadical195") as s:
+        s.add_clauses([[1, 2], [-1, 2]])
+        assert s.solve(time_limit=5) is True and 2 in s.model()
+
+
+def test_org_descent_with_bounds(known):
+    """ORG-FULL: the original encoding with the descent, unit clauses, phases, LB+ and randomized UB."""
+    from solvers.common import validate
+    from solvers.sat import solve
+    name, inst, opt = known
+    r = solve(inst, backend="glucose4", encoding="org", search="descent", lb="jps", ub=0.1)
+    assert r.status == "optimal" and r.makespan == opt == r.lower_bound, name
+    assert validate(inst, r.schedule) == []

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from helper import load_fjs
+from problem import load_fjs
 from problem import make_instance
 
 DATA = Path(__file__).resolve().parent.parent / "data" / "fjsplib"
@@ -13,7 +13,7 @@ N = None
 
 
 def pdf_example():
-    """Section 4 of the write-up: 2 jobs x 2 machines, optimum 6."""
+    """The example of Section 3 of the report: 2 jobs x 2 machines, optimum 6."""
     return make_instance([[[3, 4], [N, 2]], [[2, 3], [3, N]]])
 
 
