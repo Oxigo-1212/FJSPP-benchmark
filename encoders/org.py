@@ -1,4 +1,4 @@
-"""FJSS -> CNF encoder (constraints S1-S7 of the write-up).
+"""ORG: order encoding of the FJSSP with machine-assignment variables (constraints S1-S7, Section 5 of the report).
 
 Variables (order encoding over the horizon H):
     X[i,j,k]     operation O_ij runs on machine k
@@ -116,6 +116,39 @@ def decode(enc: Encoding, model: list[int]) -> tuple[dict, int]:
 
 
 # --- literals with boundary constants (10) -------------------------------------
+
+def phases(enc: Encoding, schedule: dict) -> list[int]:
+    """The literals of the X, sa, eb and Y variables that describe `schedule` (a phase hint for the
+    SAT solver, as phases2 for the reduced encoding).  Variables not in the formula are skipped."""
+    ids, lits = enc.pool.obj2id, []
+
+    def put(key, value: bool) -> None:
+        v = ids.get(key)
+        if v is not None:
+            lits.append(v if value else -v)
+
+    ops = operations(enc.inst)
+    for op in ops:
+        k, start, end = schedule[op]
+        for m, _ in eligible(enc.inst.jobs[op[0]], op[1]):
+            put(("x", *op, m), m == k)
+        for t in range(1, enc.H + 1):
+            put(("sa", *op, t), start >= t)
+        for t in range(0, enc.H):
+            put(("eb", *op, t), end <= t)
+    for a, b in combinations(ops, 2):
+        ka, sa_, _ = schedule[a]
+        kb, sb, _ = schedule[b]
+        for k in {m for m, _ in eligible(enc.inst.jobs[a[0]], a[1])} & {m for m, _ in eligible(enc.inst.jobs[b[0]], b[1])}:
+            put(("y", *a, *b, k), ka == kb == k and sa_ < sb)
+            put(("y", *b, *a, k), ka == kb == k and sb < sa_)
+    return lits
+
+
+def eb(enc: Encoding, op, t: int) -> Lit:
+    """The literal 'O_op ends by t' of enc (or a boundary constant)."""
+    return _eb(enc.pool, enc.H, op, t)
+
 
 def _sa(pool: IDPool, H: int, op, t: int) -> Lit:
     if t <= 0:
